@@ -182,6 +182,20 @@ def probe_dims(path):
     return st["width"], st["height"]
 
 
+@pytest.mark.parametrize("start, end", [(10, 5), (1, 1)])
+def test_reframe_rejects_nonpositive_duration_before_video_io(
+        start, end, monkeypatch, tmp_path):
+    def unexpected_call(*args, **kwargs):
+        pytest.fail("invalid clip range must be rejected before using video tools")
+
+    monkeypatch.setattr(reframe_mod, "_probe", unexpected_call)
+    monkeypatch.setattr(reframe_mod.shutil, "which", unexpected_call)
+    out = tmp_path / "out.mp4"
+    with pytest.raises(ValueError, match="end must be greater than start"):
+        reframe_clip(tmp_path / "unused.mp4", start, end, out, mode="center")
+    assert not out.exists()
+
+
 @needs_video
 def test_reframe_center_mode(src_video, tmp_path):
     out = tmp_path / "out.mp4"

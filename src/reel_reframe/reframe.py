@@ -188,7 +188,12 @@ def reframe_clip(video_path, start, end, out_path, mode="track",
     """Reframe [start,end] of video_path to a 1080x1920 mp4 at out_path.
     Returns {path, mode, face_track, faces_found, fallback}.
     Modes: track (face), split (two faces side-by-side, falls back to
-    track when <2 faces), general (centre crop), center (static)."""
+    track when <2 faces), general (centre crop), center (static).
+
+    Raises ValueError if end is not greater than start.
+    """
+    if end <= start:
+        raise ValueError("end must be greater than start")
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg is required but was not found on PATH. "
                            "Install it first (e.g. sudo apt-get install -y ffmpeg).")
