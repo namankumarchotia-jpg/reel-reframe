@@ -19,10 +19,10 @@ sudo apt-get install -y ffmpeg
 brew install ffmpeg
 ```
 
-Then install the package (not on PyPI yet — install from GitHub):
+Then install the package:
 
 ```bash
-pip install git+https://github.com/namankumarchotia-jpg/reel-reframe.git
+pip install reel-reframe
 ```
 
 ## Example
