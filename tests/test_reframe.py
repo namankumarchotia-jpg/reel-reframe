@@ -263,6 +263,37 @@ def test_cli_center_mode_prints_json(src_video, tmp_path):
 
 
 @needs_video
+@pytest.mark.parametrize("source_has_audio, args, expected", [
+    (True, [], False),
+    (True, ["--keep-audio"], True),
+    (False, ["--keep-audio"], False),
+])
+def test_cli_audio(src_video, tmp_path, source_has_audio, args, expected):
+    from reel_reframe.__main__ import main
+
+    source = src_video["wide"]
+    if source_has_audio:
+        with_tone = tmp_path / "with-tone.mp4"
+        subprocess.run([FFMPEG, "-v", "error", "-i", str(source),
+                        "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+                        "-c:a", "aac", "-shortest", str(with_tone)], check=True)
+        source = with_tone
+
+    out = tmp_path / "clip.mp4"
+    assert main([str(source), str(out), "--mode", "center",
+                 "--start", "0.25", "--end", "0.75", *args]) == 0
+    assert probe_dims(out) == (1080, 1920)
+    probe = subprocess.check_output([FFPROBE, "-v", "error", "-select_streams",
+                                     "a", "-show_entries", "stream=duration",
+                                     "-of", "json", str(out)], text=True)
+    streams = json.loads(probe)["streams"]
+    assert len(streams) == int(expected)
+    if expected:
+        assert float(streams[0]["duration"]) == pytest.approx(0.5, abs=0.05)
+
+
+@needs_video
 def test_cli_missing_video_exits_nonzero(tmp_path):
     r = subprocess.run([sys.executable, "-m", "reel_reframe",
                         str(tmp_path / "nope.mp4"), str(tmp_path / "o.mp4")],
