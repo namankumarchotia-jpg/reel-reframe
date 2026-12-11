@@ -184,8 +184,9 @@ def _track_expr(pts, src_w, crop_w):
 
 
 def reframe_clip(video_path, start, end, out_path, mode="track",
-                 progress_cb=None):
+                 progress_cb=None, keep_audio=False):
     """Reframe [start,end] of video_path to a 1080x1920 mp4 at out_path.
+    Set keep_audio=True to include the first source audio track when present.
     Returns {path, mode, face_track, faces_found, fallback}.
     Modes: track (face), split (two faces side-by-side, falls back to
     track when <2 faces), general (centre crop), center (static)."""
@@ -237,8 +238,12 @@ def reframe_clip(video_path, start, end, out_path, mode="track",
               if sw > cw else f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}")
     cmd = ["ffmpeg", "-y", "-ss", str(start), "-i", str(video_path),
            "-t", str(dur), "-vf", vf, "-r", "30", "-c:v", "libx264",
-           "-preset", "veryfast", "-pix_fmt", "yuv420p", "-an",
-           str(out_path)]
+           "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+    if keep_audio:
+        cmd.extend(["-map", "0:v:0", "-map", "0:a:0?", "-c:a", "aac"])
+    else:
+        cmd.append("-an")
+    cmd.append(str(out_path))
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     if r.returncode != 0 or not Path(out_path).exists():
         raise RuntimeError("reframe ffmpeg failed: "

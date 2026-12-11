@@ -86,7 +86,9 @@ each clip instead of guessing.
   very fast between samples can lag behind the crop for a moment.
 - `split` mode cuts the left and right halves of the frame, so it
   works best when the two speakers really are on opposite sides.
-- No audio processing: the output is video-only (`-an`).
+- Output is silent by default. Use `--keep-audio` on the CLI or
+  `keep_audio=True` in Python to include the first audio track in the
+  selected interval. Sources without audio still produce a silent MP4.
 
 ## Contributing
 
