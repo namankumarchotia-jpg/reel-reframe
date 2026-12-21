@@ -227,6 +227,19 @@ def test_reframe_vertical_source_blurred_pad(src_video, tmp_path):
     out = tmp_path / "out.mp4"
     result = reframe_clip(str(src_video["tall"]), 0, 1, str(out), mode="center")
     assert result["mode"] == "center"
+    assert "split" not in result["fallback"]
+    assert probe_dims(out) == (1080, 1920)
+
+
+@needs_video
+@pytest.mark.parametrize("faces", [[], [face(100, 100), face(500, 100)]])
+def test_vertical_split_reports_ignored(src_video, tmp_path, monkeypatch, faces):
+    monkeypatch.setattr(reframe_mod, "detect_faces",
+                        lambda *a, **kw: [{"t": 0.0, "faces": faces}])
+    out = tmp_path / "out.mp4"
+    result = reframe_clip(str(src_video["tall"]), 0, 1, str(out), mode="split")
+    assert "split ignored" in result["fallback"]
+    assert "blurred-background pad" in result["fallback"]
     assert probe_dims(out) == (1080, 1920)
 
 

@@ -223,6 +223,8 @@ def reframe_clip(video_path, start, end, out_path, mode="track",
         # The blurred pad is what actually happened, even when no face
         # was found — so report it, not the stale centre-crop fallback.
         fallback = "source already vertical — blurred-background pad used"
+        if mode == "split":
+            fallback = "split ignored: " + fallback
     elif used_mode == "track":
         vf = _crop_filter(track, sw, sh)
     elif used_mode == "split":
