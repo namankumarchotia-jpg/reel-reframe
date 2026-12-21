@@ -154,6 +154,44 @@ def test_detect_faces_without_opencv_returns_empty(tmp_path):
     assert detect_faces(str(tmp_path / "x.mp4"), 0, 1) == []
 
 
+@pytest.mark.parametrize("flags, fps, expected_x", [
+    ([], 2, 100),
+    (["--sticky-seconds", "0", "--sample-fps", "4.5"], 4.5, 500),
+])
+def test_tracking_options(monkeypatch, tmp_path, capsys, flags, fps, expected_x):
+    from reel_reframe.__main__ import main
+
+    def detect(path, start, end, sample_fps=2, progress_cb=None):
+        assert sample_fps == fps
+        return [{"t": 0.0, "faces": [face(100, 100)]},
+                {"t": 0.5, "faces": [face(900, 100)]}]
+
+    monkeypatch.setattr(shutil, "which", lambda tool: tool)
+    monkeypatch.setattr(reframe_mod, "_probe", lambda path: {"width": 1280, "height": 720})
+    monkeypatch.setattr(reframe_mod, "detect_faces", detect)
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0))
+    out = tmp_path / "out.mp4"
+    out.touch()
+    assert main(["in.mp4", str(out), "--end", "1", *flags]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["face_track"][-1]["x"] == expected_x
+
+
+@pytest.mark.parametrize("key, value", [
+    ("sample_fps", 0), ("sample_fps", -1), ("sample_fps", float("inf")),
+    ("sticky_seconds", -1), ("sticky_seconds", float("nan")),
+])
+def test_invalid_tracking_options(key, value, monkeypatch, capsys):
+    from reel_reframe.__main__ import main
+
+    with pytest.raises(ValueError, match=key):
+        reframe_clip("in.mp4", 0, 1, "out.mp4", **{key: value})
+    monkeypatch.setattr(shutil, "which", lambda tool: tool)
+    flag = "--" + key.replace("_", "-")
+    assert main(["in.mp4", "out.mp4", "--end", "1", flag, str(value)]) == 2
+    assert key in capsys.readouterr().err
+
+
 # --- reframe_clip on real (generated) video --------------------------------
 
 @pytest.fixture(scope="module")

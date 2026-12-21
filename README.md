@@ -43,11 +43,21 @@ reel-reframe talk.mp4 talk-vertical.mp4 --start 0 --end 30 --mode track
 # e.g. {"path": "talk-vertical.mp4", "mode": "track", "face_track": [...], "faces_found": 42, "fallback": null}
 ```
 
+### Tracking options
+
+| CLI flag | Python keyword | Default | What it controls |
+| --- | --- | --- | --- |
+| `--sticky-seconds` | `sticky_seconds` | 1 | How long to wait before switching to another face. Use 0 to switch at the next sample. |
+| `--sample-fps` | `sample_fps` | 2 | Frames per second to check for faces. Must be positive. Does not change the output frame rate. |
+
+For example, add `--sticky-seconds 0.5 --sample-fps 4` to sample four
+times a second and wait half a second before switching subjects.
+
 ## Modes
 
 | Mode | What it does | Fallback |
 | --- | --- | --- |
-| `track` | Crop follows the largest face, sticky subject (once a face is chosen it stays chosen unless it leaves the frame for over 1s) | No face found → static centre crop |
+| `track` | Crop follows the largest face and keeps that subject for the sticky window (1s by default) | No face found → static centre crop |
 | `split` | Two speakers side by side, one in each vertical half | Fewer than 2 faces → single-face track |
 | `general` | Centre crop, no face detection | — |
 | `center` | Static centre crop | — |
@@ -82,7 +92,7 @@ each clip instead of guessing.
   centre crop — the output is still a valid 1080x1920 video, it
   just does not follow anyone. The result dict says so in
   `fallback`, so you always know what happened.
-- Face detection samples frames at 2 fps, so a speaker who moves
+- Face detection samples frames at 2 fps by default, so a speaker who moves
   very fast between samples can lag behind the crop for a moment.
 - `split` mode cuts the left and right halves of the frame, so it
   works best when the two speakers really are on opposite sides.

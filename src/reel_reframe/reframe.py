@@ -3,7 +3,7 @@
 Uses OpenCV YuNet ONNX face detection (model downloaded on first use,
 with progress, into ~/.cache/reel-reframe/models — never silently).
 Sticky subject: once a face is chosen it stays chosen unless it leaves
-the frame for >1s, so the crop never flips between two hosts.
+the frame for longer than the sticky window (1s by default).
 Modes: track (one face), split (two speakers side by side),
 general (centre crop, no face), center (static centre crop).
 Fallbacks: no face found -> centre crop; split with <2 faces -> track.
@@ -15,6 +15,7 @@ track mode falls back to a static centre crop. ffmpeg is required
 at runtime (it does the actual cutting).
 """
 import json
+import math
 import shutil
 import subprocess
 import urllib.request
@@ -184,11 +185,17 @@ def _track_expr(pts, src_w, crop_w):
 
 
 def reframe_clip(video_path, start, end, out_path, mode="track",
-                 progress_cb=None):
+                 progress_cb=None, *, sticky_seconds=1.0, sample_fps=2):
     """Reframe [start,end] of video_path to a 1080x1920 mp4 at out_path.
     Returns {path, mode, face_track, faces_found, fallback}.
     Modes: track (face), split (two faces side-by-side, falls back to
-    track when <2 faces), general (centre crop), center (static)."""
+    track when <2 faces), general (centre crop), center (static).
+    sample_fps controls face detection, not the output frame rate.
+    sticky_seconds is the delay before switching to a different face."""
+    if not math.isfinite(sticky_seconds) or sticky_seconds < 0:
+        raise ValueError("sticky_seconds must be finite and non-negative")
+    if not math.isfinite(sample_fps) or sample_fps <= 0:
+        raise ValueError("sample_fps must be finite and positive")
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg is required but was not found on PATH. "
                            "Install it first (e.g. sudo apt-get install -y ffmpeg).")
@@ -202,9 +209,10 @@ def reframe_clip(video_path, start, end, out_path, mode="track",
     used_mode = mode
     fallback = None
     if mode in ("track", "split"):
-        samples = detect_faces(video_path, start, end, progress_cb=progress_cb)
+        samples = detect_faces(video_path, start, end, sample_fps=sample_fps,
+                               progress_cb=progress_cb)
         faces_found = sum(len(s["faces"]) for s in samples)
-        track = smooth_track(samples)
+        track = smooth_track(samples, sticky_seconds=sticky_seconds)
         if mode == "split":
             two = any(len(s["faces"]) >= 2 for s in samples)
             if not two:

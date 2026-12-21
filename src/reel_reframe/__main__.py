@@ -1,5 +1,6 @@
 """CLI: reel-reframe in.mp4 out.mp4 [--start 0] [--end 30]
 [--mode track|split|general|center]
+[--sticky-seconds 1.0] [--sample-fps 2]
 
 Prints the result of reframe_clip as JSON. Exits non-zero with a
 clear error if ffmpeg is missing or the video cannot be probed.
@@ -25,6 +26,10 @@ def main(argv=None):
     p.add_argument("--mode", default="track",
                    choices=["track", "split", "general", "center"],
                    help="reframe mode (default track)")
+    p.add_argument("--sticky-seconds", type=float, default=1.0,
+                   help="delay before switching subjects in seconds (default 1)")
+    p.add_argument("--sample-fps", type=float, default=2,
+                   help="frames sampled per second for face detection (default 2)")
     args = p.parse_args(argv)
 
     if shutil.which("ffmpeg") is None:
@@ -53,7 +58,12 @@ def main(argv=None):
         return 2
     try:
         result = reframe_clip(args.input, args.start, args.end,
-                              args.output, mode=args.mode)
+                              args.output, mode=args.mode,
+                              sticky_seconds=args.sticky_seconds,
+                              sample_fps=args.sample_fps)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     except RuntimeError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
